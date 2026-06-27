@@ -1,6 +1,5 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.2
-Date: 2026-06-27
   Features:
     - When a station is expanded, its per-stop lines are sorted by the train product (the stopped
       train's first product, else the nearest en-route train's); stops with no product go last.
@@ -9,7 +8,6 @@ Date: 2026-06-27
       with k/M/B suffixes via util.format_number (e.g. 50k, 1.2M). Top-level counts are unchanged.
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.1
-Date: 2026-06-27
   Changes:
     - Narrowed the station-name column by ~30%.
     - Distance text is now regular weight (was bold).
@@ -17,7 +15,6 @@ Date: 2026-06-27
       its content bar; en-route trains still show only the bar + distance.
 ---------------------------------------------------------------------------------------------------
 Version: 0.6.0
-Date: 2026-06-27
   Features:
     - Trains are now clickable: click a train's icon to open its train window.
     - Each top-level station row now shows the number of stops as [N] (in Factorio's GUI blue)
@@ -29,20 +26,17 @@ Date: 2026-06-27
     - Removed the station-name tooltip (all of that information is now shown directly).
 ---------------------------------------------------------------------------------------------------
 Version: 0.5.2
-Date: 2026-06-27
   Changes:
     - Each train is now a single line: the en-route distance is shown inline after the content bar
       instead of on a second line.
 ---------------------------------------------------------------------------------------------------
 Version: 0.5.1
-Date: 2026-06-27
   Bugfixes:
     - The expanded view listed too many trains: get_train_stop_trains() returns every train that
       merely has the stop in its schedule (and the same train for every same-named stop). Now only
       trains whose current destination is that specific stop are shown (matches trains_count).
 ---------------------------------------------------------------------------------------------------
 Version: 0.5.0
-Date: 2026-06-27
   Features:
     - The expanded view now shows, per physical stop, the trains on that stop: the train currently
       at the stop (after a station icon), then an arrow, then the en-route trains nearest-first.
@@ -52,13 +46,11 @@ Date: 2026-06-27
     - Long lines scroll horizontally.
 ---------------------------------------------------------------------------------------------------
 Version: 0.4.1
-Date: 2026-06-27
   Changes:
     - Expanding is now single-station (accordion): opening one station closes the previously
       open one.
 ---------------------------------------------------------------------------------------------------
 Version: 0.4.0
-Date: 2026-06-27
   Features:
     - Click a station name to expand an inline row of per-stop "chips", one per physical stop of
       that name, each showing its current trains_count / trains_limit (color-coded by state).
@@ -66,7 +58,6 @@ Date: 2026-06-27
     - The expanded station is remembered per player (survives refresh, close/reopen, and save/load).
 ---------------------------------------------------------------------------------------------------
 Version: 0.3.0
-Date: 2026-06-27
   Features:
     - Stations are now grouped into collapsible per-surface sections (headers shown only when more
       than one surface has stations).
@@ -79,14 +70,12 @@ Date: 2026-06-27
       station does nothing yet.
 ---------------------------------------------------------------------------------------------------
 Version: 0.2.0
-Date: 2026-06-27
   Changes:
     - Colors swapped: full (at limit) is now green, below limit is now red.
     - Timeline now drawn as two thin lines (~3px) centered vertically: full just above the row's
       middle, below limit just below it; neutral as thin grey lines straddling the center.
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.0
-Date: 2026-06-27
   Features:
     - Tracks every train station's load over time, aggregated by station name across all surfaces.
     - Compact per-station timeline (left = past, right = now) with selectable range: 1m / 10m / 1h / 10h.
