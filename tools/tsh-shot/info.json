@@ -1,0 +1,9 @@
+{
+  "name": "tsh-shot",
+  "version": "0.0.1",
+  "title": "TSH Screenshot Harness",
+  "author": "aplavin",
+  "factorio_version": "2.1",
+  "description": "Test-only harness used by tools/screenshot.py: opens the train-station-history window, samples briefly, expands the busiest station, and takes a GUI + no-GUI screenshot pair of one frame so the launcher can auto-crop to just the window. Not for normal play.",
+  "dependencies": [ "train-station-history" ]
+}

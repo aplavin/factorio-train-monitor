@@ -842,6 +842,36 @@ remote.add_interface("train-station-history", {
     local p = game.get_player(player_index); if p then toggle_window(p) end
   end,
   poll_now = function() on_poll() end,
+  -- Set the timeline range for a player and refresh the open window. `key` is one of RANGES
+  -- (e.g. "1m"/"10m"/"1h"/"10h"); invalid keys are ignored.
+  set_range = function(player_index, key)
+    if not RANGES[key] then return false end
+    local p = game.get_player(player_index); if not p then return false end
+    get_ui(player_index).range = key
+    if p.gui.screen.tsh_window then refresh_rows(p) end
+    return true
+  end,
+  -- Expand (accordion) the station with the given name for a player, or collapse all if name is nil.
+  -- Resolves the name to the busiest matching group on the player's force; returns true if found.
+  expand = function(player_index, name)
+    local p = game.get_player(player_index); if not p then return false end
+    local ui = get_ui(player_index)
+    if name == nil then
+      ui.expanded = nil
+    else
+      local best_key, best_count
+      for k, g in pairs(storage.history) do
+        if g.name == name and g.force_index == p.force.index
+           and (best_count == nil or (g.count or 0) > best_count) then
+          best_key, best_count = k, (g.count or 0)
+        end
+      end
+      if not best_key then return false end
+      ui.expanded = best_key
+    end
+    if p.gui.screen.tsh_window then refresh_rows(p) end
+    return true
+  end,
   dump = function(force_index)
     local out = {}
     for k, g in pairs(storage.history) do
