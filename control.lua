@@ -451,10 +451,18 @@ local function add_detail_row(tbl, group, player, bar_px)
 
       add_stop_button(line, group, st)
 
+      -- get_train_stop_trains() lists every train that merely has this stop (by name) in its
+      -- schedule, including trains not currently heading here and the same train for every
+      -- same-named stop. Filter to trains whose CURRENT destination is *this specific* stop.
       local stopped = st.get_stopped_train()
       local enroute = {}
       for _, t in pairs(st.get_train_stop_trains()) do
-        if t.valid and not (stopped and t.id == stopped.id) then enroute[#enroute + 1] = t end
+        if t.valid and (not stopped or t.id ~= stopped.id) then
+          local dest = t.path_end_stop
+          if dest and dest.valid and dest.unit_number == st.unit_number then
+            enroute[#enroute + 1] = t
+          end
+        end
       end
       table.sort(enroute, function(a, b) return train_distance(a, st) < train_distance(b, st) end)
 

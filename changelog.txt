@@ -1,4 +1,11 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.1
+Date: 2026-06-27
+  Bugfixes:
+    - The expanded view listed too many trains: get_train_stop_trains() returns every train that
+      merely has the stop in its schedule (and the same train for every same-named stop). Now only
+      trains whose current destination is that specific stop are shown (matches trains_count).
+---------------------------------------------------------------------------------------------------
 Version: 0.5.0
 Date: 2026-06-27
   Features:
