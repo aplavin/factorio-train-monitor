@@ -333,16 +333,99 @@ local STATE_COLOR = {
   [STATE.NEUTRAL] = { r = 0.75, g = 0.75, b = 0.75 },
 }
 
--- Build the inline detail line shown under an expanded station: one clickable chip per physical
--- stop of that name, showing the stop's current trains_count / trains_limit. Data is live (queried
--- now), so it stays current with the ~1s refresh.
+-- Fixed color of the per-product progress bars.
+local BAR_COLOR = { r = 0.45, g = 0.62, b = 0.90 }
+
+-- Straight-line distance (tiles) from a train's nearest end to a stop.
+local function train_distance(train, stop)
+  local sp = stop.position
+  local function d(c)
+    if not (c and c.valid) then return math.huge end
+    local dx, dy = c.position.x - sp.x, c.position.y - sp.y
+    return math.sqrt(dx * dx + dy * dy)
+  end
+  return math.min(d(train.front_stock), d(train.back_stock))
+end
+
+-- One product: icon + short fixed-color bar of amount/capacity (exact numbers only in the tooltip).
+local function add_product(parent, sprite, label, amount, capacity)
+  local f = parent.add { type = "flow", direction = "horizontal" }
+  f.style.vertical_align = "center"
+  f.style.horizontal_spacing = 2
+  if helpers.is_valid_sprite_path(sprite) then
+    f.add { type = "sprite", sprite = sprite }.style.size = 20
+  end
+  local pb = f.add { type = "progressbar" }
+  pb.value = (capacity and capacity > 0) and math.min(1, amount / capacity) or 0
+  pb.style.width = 48
+  pb.style.color = BAR_COLOR
+  pb.tooltip = label .. ":  " .. amount .. " / " .. (capacity or "?")
+end
+
+-- A single train: product icon(s)+bar(s); for en-route trains, the distance to the stop below.
+local function build_train_widget(parent, train, stop, show_distance)
+  local w = parent.add { type = "flow", direction = "vertical" }
+  w.style.horizontal_align = "center"
+  local prow = w.add { type = "flow", direction = "horizontal" }
+  prow.style.vertical_align = "center"
+  prow.style.horizontal_spacing = 4
+
+  local total_slots = 0
+  for _, cw in pairs(train.cargo_wagons) do
+    total_slots = total_slots + (cw.prototype.get_inventory_size(defines.inventory.cargo_wagon) or 0)
+  end
+  local total_fluid = 0
+  for _, fw in pairs(train.fluid_wagons) do
+    total_fluid = total_fluid + (fw.prototype.fluid_capacity or 0)
+  end
+
+  local any = false
+  for _, it in pairs(train.get_contents()) do
+    any = true
+    local proto = prototypes.item[it.name]
+    add_product(prow, "item/" .. it.name, it.name, it.count, total_slots * ((proto and proto.stack_size) or 1))
+  end
+  for name, amt in pairs(train.get_fluid_contents()) do
+    any = true
+    add_product(prow, "fluid/" .. name, name, math.floor(amt), total_fluid)
+  end
+  if not any then
+    prow.add { type = "label", caption = { "tsh.empty-train" } }
+  end
+
+  if show_distance then
+    local lbl = w.add { type = "label", caption = math.floor(train_distance(train, stop)) .. " tiles", style = "caption_label" }
+    lbl.style.horizontal_align = "center"
+  end
+end
+
+-- Clickable stop "chip" (count/limit, colored by state) that opens that stop's native window.
+local function add_stop_button(parent, group, st)
+  local limit = st.trains_limit
+  local has_limit = limit ~= nil and limit < NO_LIMIT_THRESHOLD
+  local disabled = st.status == defines.entity_status.disabled_by_control_behavior
+  local state = (disabled or not has_limit) and STATE.NEUTRAL
+      or (st.trains_count >= limit) and STATE.FULL or STATE.BELOW
+  local pos = "(" .. math.floor(st.position.x) .. ", " .. math.floor(st.position.y) .. ") on "
+      .. surface_name(group.surface_index) .. (disabled and "  [disabled]" or "")
+  local chip = parent.add {
+    type = "button",
+    style = "tsh_chip",
+    caption = st.trains_count .. " / " .. (has_limit and limit or "∞"),
+    tooltip = pos,
+    tags = { tsh_open = true, unit = st.unit_number, surface = group.surface_index, name = group.name },
+  }
+  chip.style.font_color = STATE_COLOR[state]
+end
+
+-- Expanded detail: one horizontally-scrolling line per physical stop, of the form
+--   [count/limit button]  [station-icon][stopped train]  <-  [en-route trains, nearest first]
 local function add_detail_row(tbl, group, player, bar_px)
-  tbl.add { type = "empty-widget" } -- col 1 spacer (keeps the chips under the timeline column)
-  -- No name: several stations on the same surface can be expanded at once, and sibling element
-  -- names must be unique within the parent table.
+  tbl.add { type = "empty-widget" } -- col 1 spacer (keeps the detail under the timeline column)
   local cell = tbl.add { type = "flow", direction = "vertical" }
   cell.style.left_margin = 4
   cell.style.bottom_margin = 4
+  cell.style.vertical_spacing = 2
 
   local stops = game.train_manager.get_train_stops {
     station_name = group.name, surface = group.surface_index, force = player.force,
@@ -356,28 +439,39 @@ local function add_detail_row(tbl, group, player, bar_px)
     return a.position.y < b.position.y
   end)
 
-  local cols = math.max(1, math.floor(bar_px / 92))
-  local chips = cell.add { type = "table", column_count = cols }
-  chips.style.horizontal_spacing = 4
-  chips.style.vertical_spacing = 4
   for _, st in ipairs(stops) do
     if st.valid then
-      local limit = st.trains_limit
-      local has_limit = limit ~= nil and limit < NO_LIMIT_THRESHOLD
-      local disabled = st.status == defines.entity_status.disabled_by_control_behavior
-      local state = (disabled or not has_limit) and STATE.NEUTRAL
-          or (st.trains_count >= limit) and STATE.FULL or STATE.BELOW
-      local cap = st.trains_count .. " / " .. (has_limit and limit or "∞")
-      local pos = "(" .. math.floor(st.position.x) .. ", " .. math.floor(st.position.y) .. ") on "
-          .. surface_name(group.surface_index) .. (disabled and "  [disabled]" or "")
-      local chip = chips.add {
-        type = "button",
-        style = "tsh_chip",
-        caption = cap,
-        tooltip = pos,
-        tags = { tsh_open = true, unit = st.unit_number, surface = group.surface_index, name = group.name },
-      }
-      chip.style.font_color = STATE_COLOR[state]
+      -- Each stop's trains live on one line that scrolls horizontally if it gets too long.
+      local scroll = cell.add { type = "scroll-pane", horizontal_scroll_policy = "auto", vertical_scroll_policy = "never" }
+      scroll.style.width = bar_px
+      scroll.style.padding = 0
+      local line = scroll.add { type = "flow", direction = "horizontal" }
+      line.style.vertical_align = "center"
+      line.style.horizontal_spacing = 6
+
+      add_stop_button(line, group, st)
+
+      local stopped = st.get_stopped_train()
+      local enroute = {}
+      for _, t in pairs(st.get_train_stop_trains()) do
+        if t.valid and not (stopped and t.id == stopped.id) then enroute[#enroute + 1] = t end
+      end
+      table.sort(enroute, function(a, b) return train_distance(a, st) < train_distance(b, st) end)
+
+      if stopped then
+        line.add { type = "sprite", sprite = "item/train-stop" }.style.size = 20
+        build_train_widget(line, stopped, st, false)
+      end
+      if stopped and #enroute > 0 then
+        line.add { type = "sprite", sprite = "utility/left_arrow" }.style.size = 20
+      end
+      for i, t in ipairs(enroute) do
+        if i > 1 then line.add { type = "line", direction = "vertical" } end
+        build_train_widget(line, t, st, true)
+      end
+      if not stopped and #enroute == 0 then
+        line.add { type = "label", caption = { "tsh.no-trains" }, style = "caption_label" }
+      end
     end
   end
 end

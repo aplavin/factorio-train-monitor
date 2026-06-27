@@ -29,9 +29,12 @@ the stops have a limit.
 - The view **auto-advances** about once per second while open. With many stations the list scrolls.
 - Stations are grouped into **collapsible per-surface sections** (shown when more than one surface
   has stations). Click a surface header's arrow to collapse/expand it.
-- **Click a station name** to expand a line of per-stop chips (one per physical stop of that name),
-  each showing its current `trains / limit`. **Click a chip** to open that stop's native window.
-  Only one station is expanded at a time (clicking another switches to it).
+- **Click a station name** to expand it (only one open at a time). You get one line per physical
+  stop of that name: a `trains / limit` button (click to open that stop's native window), then the
+  train currently **at** the stop (after a station icon), an arrow, and the **en-route** trains
+  nearest-first (each with its straight-line distance). Each train shows its cargo as product
+  icon(s) + a short fill bar (current vs. a full train of that product); exact amounts are in the
+  bar's tooltip. Long lines scroll horizontally.
 - Your selected range, collapsed surfaces, and the expanded station are remembered per player.
 
 ## Settings (Settings → Mod settings → Map)

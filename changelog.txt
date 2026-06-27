@@ -1,4 +1,14 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.0
+Date: 2026-06-27
+  Features:
+    - The expanded view now shows, per physical stop, the trains on that stop: the train currently
+      at the stop (after a station icon), then an arrow, then the en-route trains nearest-first.
+    - Each train shows its cargo as a product icon + a short fill bar (current amount vs. a full
+      train of that product), for both items and fluids; exact numbers are in the bar's tooltip.
+    - En-route trains show their straight-line distance to the stop.
+    - Long lines scroll horizontally.
+---------------------------------------------------------------------------------------------------
 Version: 0.4.1
 Date: 2026-06-27
   Changes:
