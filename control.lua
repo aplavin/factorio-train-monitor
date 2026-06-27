@@ -317,11 +317,12 @@ local function get_ui(player_index)
   storage.ui = storage.ui or {}
   local ui = storage.ui[player_index]
   if not ui then
-    ui = { range = setting_default_range(), collapsed = {}, expanded = {} }
+    ui = { range = setting_default_range(), collapsed = {} }
     storage.ui[player_index] = ui
   end
   ui.collapsed = ui.collapsed or {}
-  ui.expanded = ui.expanded or {}
+  -- expanded holds at most ONE station key (accordion); migrate away from any older set form.
+  if type(ui.expanded) == "table" then ui.expanded = nil end
   if not RANGES[ui.range] then ui.range = setting_default_range() end
   return ui
 end
@@ -337,7 +338,9 @@ local STATE_COLOR = {
 -- now), so it stays current with the ~1s refresh.
 local function add_detail_row(tbl, group, player, bar_px)
   tbl.add { type = "empty-widget" } -- col 1 spacer (keeps the chips under the timeline column)
-  local cell = tbl.add { type = "flow", direction = "vertical", name = "detail" }
+  -- No name: several stations on the same surface can be expanded at once, and sibling element
+  -- names must be unique within the parent table.
+  local cell = tbl.add { type = "flow", direction = "vertical" }
   cell.style.left_margin = 4
   cell.style.bottom_margin = 4
 
@@ -383,7 +386,7 @@ end
 -- detail row of per-stop chips below it.
 local function add_station_row(tbl, group, player, ui, now, range_ticks, bar_px)
   local key = group_key(group.force_index, group.surface_index, group.name)
-  local expanded = ui.expanded[key] == true
+  local expanded = (ui.expanded == key)
   local nb = tbl.add {
     type = "button",
     style = "list_box_item", -- native selectable-row look: highlights on hover
@@ -620,7 +623,8 @@ script.on_event(defines.events.on_gui_click, function(event)
     refresh_rows(player)
   elseif tags and tags.tsh_station then
     local ui = get_ui(player.index)
-    ui.expanded[tags.tsh_station] = (not ui.expanded[tags.tsh_station]) or nil -- toggle expand
+    -- accordion: clicking the open station closes it; clicking another switches to it
+    if ui.expanded == tags.tsh_station then ui.expanded = nil else ui.expanded = tags.tsh_station end
     refresh_rows(player)
   elseif tags and tags.tsh_open then
     local stops = game.train_manager.get_train_stops {

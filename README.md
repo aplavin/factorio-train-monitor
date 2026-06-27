@@ -31,7 +31,8 @@ the stops have a limit.
   has stations). Click a surface header's arrow to collapse/expand it.
 - **Click a station name** to expand a line of per-stop chips (one per physical stop of that name),
   each showing its current `trains / limit`. **Click a chip** to open that stop's native window.
-- Your selected range, collapsed surfaces, and expanded stations are remembered per player.
+  Only one station is expanded at a time (clicking another switches to it).
+- Your selected range, collapsed surfaces, and the expanded station are remembered per player.
 
 ## Settings (Settings → Mod settings → Map)
 

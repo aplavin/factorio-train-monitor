@@ -1,11 +1,17 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.4.1
+Date: 2026-06-27
+  Changes:
+    - Expanding is now single-station (accordion): opening one station closes the previously
+      open one.
+---------------------------------------------------------------------------------------------------
 Version: 0.4.0
 Date: 2026-06-27
   Features:
     - Click a station name to expand an inline row of per-stop "chips", one per physical stop of
       that name, each showing its current trains_count / trains_limit (color-coded by state).
     - Click a chip to open that exact stop's native train-stop window (works across surfaces).
-    - Expanded rows are remembered per player (survive refresh, close/reopen, and save/load).
+    - The expanded station is remembered per player (survives refresh, close/reopen, and save/load).
 ---------------------------------------------------------------------------------------------------
 Version: 0.3.0
 Date: 2026-06-27
