@@ -1,4 +1,4 @@
-# Train Station History
+# Train Station Monitor
 
 A diagnostic UI that records how loaded each train station is
 over time and draws a compact, color-coded timeline per station.
