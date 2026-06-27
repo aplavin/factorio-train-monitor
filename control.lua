@@ -2,6 +2,8 @@
 -- Samples every train stop's load on a timer, run-length-encodes each named station's state over
 -- time into `storage`, and renders a compact two-band step-trace timeline per station on demand.
 
+local util = require("util") -- for util.format_number (1.2k / 100k / 1.5M)
+
 --------------------------------------------------------------------------------
 -- Constants
 --------------------------------------------------------------------------------
@@ -370,7 +372,9 @@ local function add_product(parent, sprite, label, amount, capacity, train_id, sh
   local f = parent.add { type = "flow", direction = "horizontal" }
   f.style.vertical_align = "center"
   f.style.horizontal_spacing = 2
-  local tip = label .. ":  " .. amount .. " / " .. (capacity or "?")
+  local amt_s = util.format_number(amount, true)
+  local cap_s = capacity and util.format_number(capacity, true) or "?"
+  local tip = label .. ":  " .. amt_s .. " / " .. cap_s
   add_train_icon(f, sprite, tip, train_id)
   local pb = f.add { type = "progressbar" }
   pb.value = (capacity and capacity > 0) and math.min(1, amount / capacity) or 0
@@ -378,7 +382,7 @@ local function add_product(parent, sprite, label, amount, capacity, train_id, sh
   pb.style.color = BAR_COLOR
   pb.tooltip = tip
   if show_numbers then
-    local nl = f.add { type = "label", caption = amount .. "/" .. (capacity or "?") }
+    local nl = f.add { type = "label", caption = amt_s .. "/" .. cap_s }
     nl.style.font_color = GREY
   end
 end
@@ -438,8 +442,29 @@ local function add_stop_button(parent, group, st)
   chip.style.font_color = STATE_COLOR[state]
 end
 
+-- First non-empty product (item or fluid) carried by a train, or nil.
+local function first_product(train)
+  for _, it in pairs(train.get_contents()) do return it.name end
+  for name in pairs(train.get_fluid_contents()) do return name end
+  return nil
+end
+
+-- A stop's sort key: the product of its stopped train, else of its nearest en-route train.
+local function stop_product_key(stopped, enroute)
+  if stopped then
+    local p = first_product(stopped)
+    if p then return p end
+  end
+  for _, t in ipairs(enroute) do
+    local p = first_product(t)
+    if p then return p end
+  end
+  return nil
+end
+
 -- Expanded detail: one horizontally-scrolling line per physical stop, of the form
 --   [count/limit button]  [station-icon][stopped train]  <-  [en-route trains, nearest first]
+-- Lines are sorted by their train product (stops with no product last).
 local function add_detail_row(tbl, group, player, bar_px)
   tbl.add { type = "empty-widget" } -- col 1 spacer (keeps the detail under the timeline column)
   local cell = tbl.add { type = "flow", direction = "vertical" }
@@ -454,26 +479,13 @@ local function add_detail_row(tbl, group, player, bar_px)
     cell.add { type = "label", caption = { "tsh.no-current-stops" }, style = "caption_label" }
     return
   end
-  table.sort(stops, function(a, b)
-    if a.position.x ~= b.position.x then return a.position.x < b.position.x end
-    return a.position.y < b.position.y
-  end)
-
+  -- Resolve each stop's trains first, so the lines can be sorted by product.
+  -- get_train_stop_trains() lists every train that merely has this stop (by name) in its schedule,
+  -- including trains not heading here and the same train for every same-named stop. Filter to
+  -- trains whose CURRENT destination is *this specific* stop.
+  local rows = {}
   for _, st in ipairs(stops) do
     if st.valid then
-      -- Each stop's trains live on one line that scrolls horizontally if it gets too long.
-      local scroll = cell.add { type = "scroll-pane", horizontal_scroll_policy = "auto", vertical_scroll_policy = "never" }
-      scroll.style.width = bar_px
-      scroll.style.padding = 0
-      local line = scroll.add { type = "flow", direction = "horizontal" }
-      line.style.vertical_align = "center"
-      line.style.horizontal_spacing = 6
-
-      add_stop_button(line, group, st)
-
-      -- get_train_stop_trains() lists every train that merely has this stop (by name) in its
-      -- schedule, including trains not currently heading here and the same train for every
-      -- same-named stop. Filter to trains whose CURRENT destination is *this specific* stop.
       local stopped = st.get_stopped_train()
       local enroute = {}
       for _, t in pairs(st.get_train_stop_trains()) do
@@ -485,25 +497,50 @@ local function add_detail_row(tbl, group, player, bar_px)
         end
       end
       table.sort(enroute, function(a, b) return train_distance(a, st) < train_distance(b, st) end)
+      rows[#rows + 1] = { st = st, stopped = stopped, enroute = enroute, key = stop_product_key(stopped, enroute) }
+    end
+  end
 
-      if stopped then
-        local si = line.add { type = "sprite", sprite = "item/train-stop" }
-        si.style.size = ICON_PX
-        si.style.stretch_image_to_widget_size = true -- 64px source -> scaled to text size
-        build_train_widget(line, stopped, st, false, true) -- stopped: show amount/capacity numbers
-      end
-      if stopped and #enroute > 0 then
-        local ar = line.add { type = "sprite", sprite = "utility/left_arrow" }
-        ar.style.size = ICON_PX
-        ar.style.stretch_image_to_widget_size = true
-      end
-      for i, t in ipairs(enroute) do
-        if i > 1 then line.add { type = "line", direction = "vertical" } end
-        build_train_widget(line, t, st, true, false) -- en-route: show distance, no numbers
-      end
-      if not stopped and #enroute == 0 then
-        line.add { type = "label", caption = { "tsh.no-trains" }, style = "caption_label" }
-      end
+  -- Sort lines by first train product; stops with no product go last; stable tiebreak by position.
+  table.sort(rows, function(a, b)
+    if a.key ~= b.key then
+      if a.key == nil then return false end
+      if b.key == nil then return true end
+      return a.key < b.key
+    end
+    if a.st.position.x ~= b.st.position.x then return a.st.position.x < b.st.position.x end
+    return a.st.position.y < b.st.position.y
+  end)
+
+  for _, row in ipairs(rows) do
+    local st, stopped, enroute = row.st, row.stopped, row.enroute
+    -- Each stop's trains live on one line that scrolls horizontally if it gets too long.
+    local scroll = cell.add { type = "scroll-pane", horizontal_scroll_policy = "auto", vertical_scroll_policy = "never" }
+    scroll.style.width = bar_px
+    scroll.style.padding = 0
+    local line = scroll.add { type = "flow", direction = "horizontal" }
+    line.style.vertical_align = "center"
+    line.style.horizontal_spacing = 6
+
+    add_stop_button(line, group, st)
+
+    if stopped then
+      local si = line.add { type = "sprite", sprite = "item/train-stop" }
+      si.style.size = ICON_PX
+      si.style.stretch_image_to_widget_size = true -- 64px source -> scaled to text size
+      build_train_widget(line, stopped, st, false, true) -- stopped: show amount/capacity numbers
+    end
+    if stopped and #enroute > 0 then
+      local ar = line.add { type = "sprite", sprite = "utility/left_arrow" }
+      ar.style.size = ICON_PX
+      ar.style.stretch_image_to_widget_size = true
+    end
+    for i, t in ipairs(enroute) do
+      if i > 1 then line.add { type = "line", direction = "vertical" } end
+      build_train_widget(line, t, st, true, false) -- en-route: show distance, no numbers
+    end
+    if not stopped and #enroute == 0 then
+      line.add { type = "label", caption = { "tsh.no-trains" }, style = "caption_label" }
     end
   end
 end

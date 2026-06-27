@@ -1,4 +1,13 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.2
+Date: 2026-06-27
+  Features:
+    - When a station is expanded, its per-stop lines are sorted by the train product (the stopped
+      train's first product, else the nearest en-route train's); stops with no product go last.
+  Changes:
+    - Train amount/capacity (the stopped-train count and all content-bar tooltips) is now formatted
+      with k/M/B suffixes via util.format_number (e.g. 50k, 1.2M). Top-level counts are unchanged.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.1
 Date: 2026-06-27
   Changes:
