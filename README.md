@@ -1,7 +1,9 @@
 # Train Station History
 
-A diagnostic overlay for Factorio 2.1 (Space Age) that records how loaded each train station is
+A diagnostic UI that records how loaded each train station is
 over time and draws a compact, color-coded timeline per station.
+
+Makes it easy to see at a glance which resources are keeping up and which are falling behind.
 
 ## What it shows
 
