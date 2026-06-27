@@ -1,0 +1,11 @@
+{
+  "name": "train-station-history",
+  "version": "0.3.0",
+  "title": "Train Station History",
+  "author": "aplavin",
+  "factorio_version": "2.1",
+  "description": "Tracks every train station's load over time and shows a compact left-to-right timeline per station (selectable range: 1m / 10m / 1h / 10h). A two-band step trace colors each moment by whether the station was at its train limit (full), below the limit, or unmetered (no limit / disabled).",
+  "dependencies": [
+    "base >= 2.0.0"
+  ]
+}

@@ -1,0 +1,34 @@
+---------------------------------------------------------------------------------------------------
+Version: 0.3.0
+Date: 2026-06-27
+  Features:
+    - Stations are now grouped into collapsible per-surface sections (headers shown only when more
+      than one surface has stations).
+    - The selected time range and per-surface collapsed/expanded state are remembered per player
+      across closing the window and across save/load.
+  Changes:
+    - Standard list styling: recessed deep frame, zebra-striped rows, and a divider between the name
+      and timeline columns.
+    - Station names are rendered as native selectable list rows (highlight on hover). Clicking a
+      station does nothing yet.
+---------------------------------------------------------------------------------------------------
+Version: 0.2.0
+Date: 2026-06-27
+  Changes:
+    - Colors swapped: full (at limit) is now green, below limit is now red.
+    - Timeline now drawn as two thin lines (~3px) centered vertically: full just above the row's
+      middle, below limit just below it; neutral as thin grey lines straddling the center.
+---------------------------------------------------------------------------------------------------
+Version: 0.1.0
+Date: 2026-06-27
+  Features:
+    - Tracks every train station's load over time, aggregated by station name across all surfaces.
+    - Compact per-station timeline (left = past, right = now) with selectable range: 1m / 10m / 1h / 10h.
+    - Two-band step trace: red top = at train limit (full); green bottom = below limit;
+      grey full-height = no limit set or circuit-disabled; gap = station did not exist yet.
+    - Live auto-advancing view (refreshes once per second while open).
+    - Toggle via Ctrl+T (rebindable) or the top-right shortcut button.
+    - Automatic vertical scrolling once there are more stations than fit on screen.
+    - Runtime settings: sampling interval, timeline width, default range.
+    - Remote interface "train-station-history": open / close / toggle (player_index), plus
+      poll_now and dump (force_index) for scripting and tests.
