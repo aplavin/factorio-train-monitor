@@ -62,6 +62,18 @@ styles["tsh_table"] = {
   },
 }
 
+-- Compact button for the per-stop "chips" shown when a station row is expanded.
+styles["tsh_chip"] = {
+  type = "button_style",
+  parent = "button",
+  minimal_width = 0,
+  height = 22,
+  top_padding = 0,
+  bottom_padding = 0,
+  left_padding = 6,
+  right_padding = 6,
+}
+
 data:extend {
   {
     type = "custom-input",

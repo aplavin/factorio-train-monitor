@@ -27,6 +27,11 @@ the stops have a limit.
   in the top-right toolbar.
 - Pick the time range with the **1m / 10m / 1h / 10h** buttons in the title bar.
 - The view **auto-advances** about once per second while open. With many stations the list scrolls.
+- Stations are grouped into **collapsible per-surface sections** (shown when more than one surface
+  has stations). Click a surface header's arrow to collapse/expand it.
+- **Click a station name** to expand a line of per-stop chips (one per physical stop of that name),
+  each showing its current `trains / limit`. **Click a chip** to open that stop's native window.
+- Your selected range, collapsed surfaces, and expanded stations are remembered per player.
 
 ## Settings (Settings → Mod settings → Map)
 

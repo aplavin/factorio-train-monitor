@@ -317,26 +317,87 @@ local function get_ui(player_index)
   storage.ui = storage.ui or {}
   local ui = storage.ui[player_index]
   if not ui then
-    ui = { range = setting_default_range(), collapsed = {} }
+    ui = { range = setting_default_range(), collapsed = {}, expanded = {} }
     storage.ui[player_index] = ui
   end
   ui.collapsed = ui.collapsed or {}
+  ui.expanded = ui.expanded or {}
   if not RANGES[ui.range] then ui.range = setting_default_range() end
   return ui
 end
 
--- Add one station row (name button + timeline bar) to a surface's table.
-local function add_station_row(tbl, group, now, range_ticks, bar_px)
+local STATE_COLOR = {
+  [STATE.FULL]    = { r = 0.45, g = 0.85, b = 0.45 },
+  [STATE.BELOW]   = { r = 0.95, g = 0.45, b = 0.40 },
+  [STATE.NEUTRAL] = { r = 0.75, g = 0.75, b = 0.75 },
+}
+
+-- Build the inline detail line shown under an expanded station: one clickable chip per physical
+-- stop of that name, showing the stop's current trains_count / trains_limit. Data is live (queried
+-- now), so it stays current with the ~1s refresh.
+local function add_detail_row(tbl, group, player, bar_px)
+  tbl.add { type = "empty-widget" } -- col 1 spacer (keeps the chips under the timeline column)
+  local cell = tbl.add { type = "flow", direction = "vertical", name = "detail" }
+  cell.style.left_margin = 4
+  cell.style.bottom_margin = 4
+
+  local stops = game.train_manager.get_train_stops {
+    station_name = group.name, surface = group.surface_index, force = player.force,
+  }
+  if #stops == 0 then
+    cell.add { type = "label", caption = { "tsh.no-current-stops" }, style = "caption_label" }
+    return
+  end
+  table.sort(stops, function(a, b)
+    if a.position.x ~= b.position.x then return a.position.x < b.position.x end
+    return a.position.y < b.position.y
+  end)
+
+  local cols = math.max(1, math.floor(bar_px / 92))
+  local chips = cell.add { type = "table", column_count = cols }
+  chips.style.horizontal_spacing = 4
+  chips.style.vertical_spacing = 4
+  for _, st in ipairs(stops) do
+    if st.valid then
+      local limit = st.trains_limit
+      local has_limit = limit ~= nil and limit < NO_LIMIT_THRESHOLD
+      local disabled = st.status == defines.entity_status.disabled_by_control_behavior
+      local state = (disabled or not has_limit) and STATE.NEUTRAL
+          or (st.trains_count >= limit) and STATE.FULL or STATE.BELOW
+      local cap = st.trains_count .. " / " .. (has_limit and limit or "∞")
+      local pos = "(" .. math.floor(st.position.x) .. ", " .. math.floor(st.position.y) .. ") on "
+          .. surface_name(group.surface_index) .. (disabled and "  [disabled]" or "")
+      local chip = chips.add {
+        type = "button",
+        style = "tsh_chip",
+        caption = cap,
+        tooltip = pos,
+        tags = { tsh_open = true, unit = st.unit_number, surface = group.surface_index, name = group.name },
+      }
+      chip.style.font_color = STATE_COLOR[state]
+    end
+  end
+end
+
+-- Add one station row (name button + timeline bar) to a surface's table; if expanded, also a
+-- detail row of per-stop chips below it.
+local function add_station_row(tbl, group, player, ui, now, range_ticks, bar_px)
+  local key = group_key(group.force_index, group.surface_index, group.name)
+  local expanded = ui.expanded[key] == true
   local nb = tbl.add {
     type = "button",
     style = "list_box_item", -- native selectable-row look: highlights on hover
     caption = group.name,
+    toggled = expanded,
     tooltip = { "tsh.station-tooltip", group.name, group.nstops, surface_name(group.surface_index), station_summary(group) },
-    tags = { tsh_station = group.surface_index .. "/" .. group.name }, -- for future click-to-open
+    tags = { tsh_station = key },
   }
   nb.style.width = NAMECOL
   nb.style.height = ROW_H
   build_bar(tbl, group.samples, now, range_ticks, bar_px)
+  if expanded then
+    add_detail_row(tbl, group, player, bar_px)
+  end
 end
 
 -- (Re)populate the list for a player based on their persisted range, grouped into collapsible
@@ -422,7 +483,7 @@ function refresh_rows(player)
     tbl.draw_vertical_lines = true
     tbl.visible = not collapsed
     for _, group in ipairs(groups) do
-      add_station_row(tbl, group, now, range_ticks, bar_px)
+      add_station_row(tbl, group, player, ui, now, range_ticks, bar_px)
     end
   end
 end
@@ -546,18 +607,32 @@ script.on_event(defines.events.on_gui_click, function(event)
   if not (element and element.valid) then return end
   local player = game.get_player(event.player_index)
   if not player then return end
+  local tags = element.tags
   if element.name == "tsh_close" then
     close_window(player)
-  elseif element.tags and element.tags.tsh_range then
-    get_ui(player.index).range = element.tags.tsh_range
+  elseif tags and tags.tsh_range then
+    get_ui(player.index).range = tags.tsh_range
     refresh_rows(player)
-  elseif element.tags and element.tags.tsh_collapse ~= nil then
+  elseif tags and tags.tsh_collapse ~= nil then
     local ui = get_ui(player.index)
-    local si = element.tags.tsh_collapse
+    local si = tags.tsh_collapse
     ui.collapsed[si] = (not ui.collapsed[si]) or nil -- toggle true <-> nil
     refresh_rows(player)
+  elseif tags and tags.tsh_station then
+    local ui = get_ui(player.index)
+    ui.expanded[tags.tsh_station] = (not ui.expanded[tags.tsh_station]) or nil -- toggle expand
+    refresh_rows(player)
+  elseif tags and tags.tsh_open then
+    local stops = game.train_manager.get_train_stops {
+      station_name = tags.name, surface = tags.surface, force = player.force,
+    }
+    for _, st in pairs(stops) do
+      if st.valid and st.unit_number == tags.unit then
+        player.opened = st
+        break
+      end
+    end
   end
-  -- station-name buttons (tags.tsh_station) intentionally do nothing yet
 end)
 
 script.on_event(defines.events.on_player_left_game, function(event)
