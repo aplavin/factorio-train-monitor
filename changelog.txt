@@ -1,4 +1,16 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.0
+Date: 2026-06-27
+  Features:
+    - Trains are now clickable: click a train's icon to open its train window.
+    - Each top-level station row now shows the number of stops as [N] (in Factorio's GUI blue)
+      right after the name, and the trains-going / available-spots count right-aligned.
+  Changes:
+    - Inline icons (station icon, arrow, product icons) are now sized to text height instead of
+      rendering at their full 64px source size.
+    - En-route distance is shown as [Nm] in Factorio's GUI blue (matching the train menu).
+    - Removed the station-name tooltip (all of that information is now shown directly).
+---------------------------------------------------------------------------------------------------
 Version: 0.5.2
 Date: 2026-06-27
   Changes:

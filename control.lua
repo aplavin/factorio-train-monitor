@@ -28,9 +28,12 @@ local ROW_H = 24                         -- total timeline row height (px)
 local BAR_T = 3                          -- thickness of each colored line (px)
 local EDGE  = 8                          -- spacer above the top line and below the bottom line
 local MID   = ROW_H - 2 * EDGE - 2 * BAR_T -- gap between the two lines (px)
-local NAMECOL = 220                        -- fixed width of the station-name column (px)
+local NAMECOL = 260                        -- fixed width of the station-name column (px)
 local TBL_HSPACING = 12                    -- table column spacing; must match tsh_table in data.lua
 local DEFAULT_BAR_PX = 600
+local ICON_PX = 16                         -- size of inline icons (~ text height)
+-- Factorio's GUI light-blue (style.lua "blue"); used for the train menu's distance text.
+local BLUE = { r = 128 / 255, g = 206 / 255, b = 240 / 255 }
 
 local SEG_STYLE = {
   [STATE.FULL]    = "tsh_seg_full",
@@ -347,19 +350,31 @@ local function train_distance(train, stop)
   return math.min(d(train.front_stock), d(train.back_stock))
 end
 
--- One product: icon + short fixed-color bar of amount/capacity (exact numbers only in the tooltip).
-local function add_product(parent, sprite, label, amount, capacity)
+-- A clickable icon button (opens the train when clicked) sized to ~ text height.
+local function add_train_icon(parent, sprite, tooltip, train_id)
+  local b = parent.add {
+    type = "sprite-button",
+    sprite = helpers.is_valid_sprite_path(sprite) and sprite or nil,
+    tooltip = tooltip,
+    tags = { tsh_open_train = train_id },
+  }
+  b.style.size = 24
+  b.style.padding = 0
+  return b
+end
+
+-- One product: clickable icon + short fixed-color bar of amount/capacity (numbers in the tooltip).
+local function add_product(parent, sprite, label, amount, capacity, train_id)
   local f = parent.add { type = "flow", direction = "horizontal" }
   f.style.vertical_align = "center"
   f.style.horizontal_spacing = 2
-  if helpers.is_valid_sprite_path(sprite) then
-    f.add { type = "sprite", sprite = sprite }.style.size = 20
-  end
+  local tip = label .. ":  " .. amount .. " / " .. (capacity or "?")
+  add_train_icon(f, sprite, tip, train_id)
   local pb = f.add { type = "progressbar" }
   pb.value = (capacity and capacity > 0) and math.min(1, amount / capacity) or 0
   pb.style.width = 48
   pb.style.color = BAR_COLOR
-  pb.tooltip = label .. ":  " .. amount .. " / " .. (capacity or "?")
+  pb.tooltip = tip
 end
 
 -- A single train on one line: product icon(s)+bar(s), and for en-route trains the distance inline.
@@ -381,18 +396,19 @@ local function build_train_widget(parent, train, stop, show_distance)
   for _, it in pairs(train.get_contents()) do
     any = true
     local proto = prototypes.item[it.name]
-    add_product(w, "item/" .. it.name, it.name, it.count, total_slots * ((proto and proto.stack_size) or 1))
+    add_product(w, "item/" .. it.name, it.name, it.count, total_slots * ((proto and proto.stack_size) or 1), train.id)
   end
   for name, amt in pairs(train.get_fluid_contents()) do
     any = true
-    add_product(w, "fluid/" .. name, name, math.floor(amt), total_fluid)
+    add_product(w, "fluid/" .. name, name, math.floor(amt), total_fluid, train.id)
   end
   if not any then
-    w.add { type = "label", caption = { "tsh.empty-train" } }
+    add_train_icon(w, "item/locomotive", { "tsh.empty-train" }, train.id)
   end
 
   if show_distance then
-    w.add { type = "label", caption = math.floor(train_distance(train, stop)) .. " tiles", style = "caption_label" }
+    local d = w.add { type = "label", caption = "[" .. math.floor(train_distance(train, stop)) .. "m]", style = "caption_label" }
+    d.style.font_color = BLUE
   end
 end
 
@@ -464,11 +480,15 @@ local function add_detail_row(tbl, group, player, bar_px)
       table.sort(enroute, function(a, b) return train_distance(a, st) < train_distance(b, st) end)
 
       if stopped then
-        line.add { type = "sprite", sprite = "item/train-stop" }.style.size = 20
+        local si = line.add { type = "sprite", sprite = "item/train-stop" }
+        si.style.size = ICON_PX
+        si.style.stretch_image_to_widget_size = true -- 64px source -> scaled to text size
         build_train_widget(line, stopped, st, false)
       end
       if stopped and #enroute > 0 then
-        line.add { type = "sprite", sprite = "utility/left_arrow" }.style.size = 20
+        local ar = line.add { type = "sprite", sprite = "utility/left_arrow" }
+        ar.style.size = ICON_PX
+        ar.style.stretch_image_to_widget_size = true
       end
       for i, t in ipairs(enroute) do
         if i > 1 then line.add { type = "line", direction = "vertical" } end
@@ -481,21 +501,38 @@ local function add_detail_row(tbl, group, player, bar_px)
   end
 end
 
--- Add one station row (name button + timeline bar) to a surface's table; if expanded, also a
--- detail row of per-stop chips below it.
+-- Total "available train spots" string for a group: sum of finite limits, with ∞ for unlimited stops.
+local function limit_str(group)
+  if group.n_unlimited > 0 then
+    return (group.limit > 0) and (group.limit .. "+∞") or "∞"
+  end
+  return tostring(group.limit)
+end
+
+-- One station row. Column 1: a clickable name (expands), the stop count [N] in blue, and the
+-- trains-going / available-spots count right-aligned. Column 2: the timeline. Expands inline.
 local function add_station_row(tbl, group, player, ui, now, range_ticks, bar_px)
   local key = group_key(group.force_index, group.surface_index, group.name)
   local expanded = (ui.expanded == key)
-  local nb = tbl.add {
+
+  local cell = tbl.add { type = "flow", direction = "horizontal" }
+  cell.style.width = NAMECOL
+  cell.style.vertical_align = "center"
+  cell.style.horizontal_spacing = 4
+  local nb = cell.add {
     type = "button",
     style = "list_box_item", -- native selectable-row look: highlights on hover
     caption = group.name,
     toggled = expanded,
-    tooltip = { "tsh.station-tooltip", group.name, group.nstops, surface_name(group.surface_index), station_summary(group) },
     tags = { tsh_station = key },
   }
-  nb.style.width = NAMECOL
+  nb.style.maximal_width = NAMECOL - 88
   nb.style.height = ROW_H
+  local ns = cell.add { type = "label", caption = "[" .. group.nstops .. "]" }
+  ns.style.font_color = BLUE
+  cell.add { type = "empty-widget" }.style.horizontally_stretchable = true
+  cell.add { type = "label", caption = group.count .. "/" .. limit_str(group) }
+
   build_bar(tbl, group.samples, now, range_ticks, bar_px)
   if expanded then
     add_detail_row(tbl, group, player, bar_px)
@@ -734,6 +771,12 @@ script.on_event(defines.events.on_gui_click, function(event)
         player.opened = st
         break
       end
+    end
+  elseif tags and tags.tsh_open_train then
+    local t = game.train_manager.get_train_by_id(tags.tsh_open_train)
+    if t and t.valid then
+      local loco = t.locomotives.front_movers[1] or t.locomotives.back_movers[1] or t.front_stock
+      if loco and loco.valid then player.opened = loco end
     end
   end
 end)
