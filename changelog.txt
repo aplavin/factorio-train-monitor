@@ -1,4 +1,10 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.5.2
+Date: 2026-06-27
+  Changes:
+    - Each train is now a single line: the en-route distance is shown inline after the content bar
+      instead of on a second line.
+---------------------------------------------------------------------------------------------------
 Version: 0.5.1
 Date: 2026-06-27
   Bugfixes:

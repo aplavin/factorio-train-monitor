@@ -362,13 +362,11 @@ local function add_product(parent, sprite, label, amount, capacity)
   pb.tooltip = label .. ":  " .. amount .. " / " .. (capacity or "?")
 end
 
--- A single train: product icon(s)+bar(s); for en-route trains, the distance to the stop below.
+-- A single train on one line: product icon(s)+bar(s), and for en-route trains the distance inline.
 local function build_train_widget(parent, train, stop, show_distance)
-  local w = parent.add { type = "flow", direction = "vertical" }
-  w.style.horizontal_align = "center"
-  local prow = w.add { type = "flow", direction = "horizontal" }
-  prow.style.vertical_align = "center"
-  prow.style.horizontal_spacing = 4
+  local w = parent.add { type = "flow", direction = "horizontal" }
+  w.style.vertical_align = "center"
+  w.style.horizontal_spacing = 4
 
   local total_slots = 0
   for _, cw in pairs(train.cargo_wagons) do
@@ -383,19 +381,18 @@ local function build_train_widget(parent, train, stop, show_distance)
   for _, it in pairs(train.get_contents()) do
     any = true
     local proto = prototypes.item[it.name]
-    add_product(prow, "item/" .. it.name, it.name, it.count, total_slots * ((proto and proto.stack_size) or 1))
+    add_product(w, "item/" .. it.name, it.name, it.count, total_slots * ((proto and proto.stack_size) or 1))
   end
   for name, amt in pairs(train.get_fluid_contents()) do
     any = true
-    add_product(prow, "fluid/" .. name, name, math.floor(amt), total_fluid)
+    add_product(w, "fluid/" .. name, name, math.floor(amt), total_fluid)
   end
   if not any then
-    prow.add { type = "label", caption = { "tsh.empty-train" } }
+    w.add { type = "label", caption = { "tsh.empty-train" } }
   end
 
   if show_distance then
-    local lbl = w.add { type = "label", caption = math.floor(train_distance(train, stop)) .. " tiles", style = "caption_label" }
-    lbl.style.horizontal_align = "center"
+    w.add { type = "label", caption = math.floor(train_distance(train, stop)) .. " tiles", style = "caption_label" }
   end
 end
 
