@@ -1,4 +1,12 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.6.1
+Date: 2026-06-27
+  Changes:
+    - Narrowed the station-name column by ~30%.
+    - Distance text is now regular weight (was bold).
+    - The train stopped at a stop now shows the exact amount/capacity (e.g. 2000/4000) in grey after
+      its content bar; en-route trains still show only the bar + distance.
+---------------------------------------------------------------------------------------------------
 Version: 0.6.0
 Date: 2026-06-27
   Features:

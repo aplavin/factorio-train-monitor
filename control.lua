@@ -28,12 +28,13 @@ local ROW_H = 24                         -- total timeline row height (px)
 local BAR_T = 3                          -- thickness of each colored line (px)
 local EDGE  = 8                          -- spacer above the top line and below the bottom line
 local MID   = ROW_H - 2 * EDGE - 2 * BAR_T -- gap between the two lines (px)
-local NAMECOL = 260                        -- fixed width of the station-name column (px)
+local NAMECOL = 182                        -- fixed width of the station-name column (px)
 local TBL_HSPACING = 12                    -- table column spacing; must match tsh_table in data.lua
 local DEFAULT_BAR_PX = 600
 local ICON_PX = 16                         -- size of inline icons (~ text height)
 -- Factorio's GUI light-blue (style.lua "blue"); used for the train menu's distance text.
 local BLUE = { r = 128 / 255, g = 206 / 255, b = 240 / 255 }
+local GREY = { r = 0.7, g = 0.7, b = 0.7 } -- muted text for the stopped train's item count
 
 local SEG_STYLE = {
   [STATE.FULL]    = "tsh_seg_full",
@@ -364,7 +365,8 @@ local function add_train_icon(parent, sprite, tooltip, train_id)
 end
 
 -- One product: clickable icon + short fixed-color bar of amount/capacity (numbers in the tooltip).
-local function add_product(parent, sprite, label, amount, capacity, train_id)
+-- When show_numbers is set, the amount/capacity is also printed after the bar.
+local function add_product(parent, sprite, label, amount, capacity, train_id, show_numbers)
   local f = parent.add { type = "flow", direction = "horizontal" }
   f.style.vertical_align = "center"
   f.style.horizontal_spacing = 2
@@ -375,10 +377,15 @@ local function add_product(parent, sprite, label, amount, capacity, train_id)
   pb.style.width = 48
   pb.style.color = BAR_COLOR
   pb.tooltip = tip
+  if show_numbers then
+    local nl = f.add { type = "label", caption = amount .. "/" .. (capacity or "?") }
+    nl.style.font_color = GREY
+  end
 end
 
--- A single train on one line: product icon(s)+bar(s), and for en-route trains the distance inline.
-local function build_train_widget(parent, train, stop, show_distance)
+-- A single train on one line: product icon(s)+bar(s). For en-route trains the distance is shown
+-- inline; for the stopped train (show_numbers) the exact amount/capacity is shown after each bar.
+local function build_train_widget(parent, train, stop, show_distance, show_numbers)
   local w = parent.add { type = "flow", direction = "horizontal" }
   w.style.vertical_align = "center"
   w.style.horizontal_spacing = 4
@@ -396,18 +403,18 @@ local function build_train_widget(parent, train, stop, show_distance)
   for _, it in pairs(train.get_contents()) do
     any = true
     local proto = prototypes.item[it.name]
-    add_product(w, "item/" .. it.name, it.name, it.count, total_slots * ((proto and proto.stack_size) or 1), train.id)
+    add_product(w, "item/" .. it.name, it.name, it.count, total_slots * ((proto and proto.stack_size) or 1), train.id, show_numbers)
   end
   for name, amt in pairs(train.get_fluid_contents()) do
     any = true
-    add_product(w, "fluid/" .. name, name, math.floor(amt), total_fluid, train.id)
+    add_product(w, "fluid/" .. name, name, math.floor(amt), total_fluid, train.id, show_numbers)
   end
   if not any then
     add_train_icon(w, "item/locomotive", { "tsh.empty-train" }, train.id)
   end
 
   if show_distance then
-    local d = w.add { type = "label", caption = "[" .. math.floor(train_distance(train, stop)) .. "m]", style = "caption_label" }
+    local d = w.add { type = "label", caption = "[" .. math.floor(train_distance(train, stop)) .. "m]" }
     d.style.font_color = BLUE
   end
 end
@@ -483,7 +490,7 @@ local function add_detail_row(tbl, group, player, bar_px)
         local si = line.add { type = "sprite", sprite = "item/train-stop" }
         si.style.size = ICON_PX
         si.style.stretch_image_to_widget_size = true -- 64px source -> scaled to text size
-        build_train_widget(line, stopped, st, false)
+        build_train_widget(line, stopped, st, false, true) -- stopped: show amount/capacity numbers
       end
       if stopped and #enroute > 0 then
         local ar = line.add { type = "sprite", sprite = "utility/left_arrow" }
@@ -492,7 +499,7 @@ local function add_detail_row(tbl, group, player, bar_px)
       end
       for i, t in ipairs(enroute) do
         if i > 1 then line.add { type = "line", direction = "vertical" } end
-        build_train_widget(line, t, st, true)
+        build_train_widget(line, t, st, true, false) -- en-route: show distance, no numbers
       end
       if not stopped and #enroute == 0 then
         line.add { type = "label", caption = { "tsh.no-trains" }, style = "caption_label" }
